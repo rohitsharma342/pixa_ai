@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/colors.dart';
 import '../utils/constants.dart';
 
 class CustomButton extends StatelessWidget {
@@ -8,42 +9,43 @@ class CustomButton extends StatelessWidget {
   final bool isOutlined;
   final Color? backgroundColor;
   final Color? textColor;
-  final IconData? icon;
   final double? width;
-  final double? height;
-  
+  final double height;
+  final Widget? icon;
+
   const CustomButton({
-    super.key,
+    Key? key,
     required this.text,
     this.onPressed,
     this.isLoading = false,
     this.isOutlined = false,
     this.backgroundColor,
     this.textColor,
-    this.icon,
     this.width,
-    this.height,
-  });
-  
+    this.height = AppConstants.buttonHeight,
+    this.icon,
+  }) : super(key: key);
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: width,
-      height: height ?? 50,
+      width: width ?? double.infinity,
+      height: height,
       child: isOutlined ? _buildOutlinedButton() : _buildElevatedButton(),
     );
   }
-  
+
   Widget _buildElevatedButton() {
     return ElevatedButton(
       onPressed: isLoading ? null : onPressed,
       style: ElevatedButton.styleFrom(
-        backgroundColor: backgroundColor ?? AppConstants.primaryColor,
+        backgroundColor: backgroundColor ?? AppColors.primary,
         foregroundColor: textColor ?? Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppConstants.borderRadius),
+          borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
         ),
         elevation: 2,
+        disabledBackgroundColor: AppColors.textHint,
       ),
       child: isLoading
           ? const SizedBox(
@@ -55,12 +57,9 @@ class CustomButton extends StatelessWidget {
               ),
             )
           : Row(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 18),
-                  const SizedBox(width: 8),
-                ],
+                if (icon != null) ...[icon!, const SizedBox(width: 8)],
                 Text(
                   text,
                   style: const TextStyle(
@@ -72,18 +71,18 @@ class CustomButton extends StatelessWidget {
             ),
     );
   }
-  
+
   Widget _buildOutlinedButton() {
     return OutlinedButton(
       onPressed: isLoading ? null : onPressed,
       style: OutlinedButton.styleFrom(
-        foregroundColor: backgroundColor ?? AppConstants.primaryColor,
+        foregroundColor: textColor ?? AppColors.primary,
         side: BorderSide(
-          color: backgroundColor ?? AppConstants.primaryColor,
+          color: backgroundColor ?? AppColors.primary,
           width: 1.5,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppConstants.borderRadius),
+          borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
         ),
       ),
       child: isLoading
@@ -93,17 +92,14 @@ class CustomButton extends StatelessWidget {
               child: CircularProgressIndicator(
                 strokeWidth: 2,
                 valueColor: AlwaysStoppedAnimation<Color>(
-                  backgroundColor ?? AppConstants.primaryColor,
+                  textColor ?? AppColors.primary,
                 ),
               ),
             )
           : Row(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 18),
-                  const SizedBox(width: 8),
-                ],
+                if (icon != null) ...[icon!, const SizedBox(width: 8)],
                 Text(
                   text,
                   style: const TextStyle(

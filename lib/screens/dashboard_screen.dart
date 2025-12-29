@@ -1,320 +1,316 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
-import '../providers/lesson_provider.dart';
+import 'package:get/get.dart';
 import '../widgets/lesson_card.dart';
+import '../utils/colors.dart';
 import '../utils/constants.dart';
-import '../utils/app_routes.dart';
+import '../services/auth_service.dart';
+import '../services/lesson_service.dart';
 import '../models/lesson.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
-  
+  const DashboardScreen({Key? key}) : super(key: key);
+
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final _searchController = TextEditingController();
+  final LessonService _lessonService = Get.put(LessonService());
   int _selectedBottomNavIndex = 0;
-  
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<LessonProvider>(context, listen: false).loadLessons();
-    });
-  }
-  
+
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
-  
+
   void _onBottomNavTapped(int index) {
     setState(() {
       _selectedBottomNavIndex = index;
     });
-    
+
     switch (index) {
       case 0:
         // Already on dashboard
         break;
       case 1:
-        Navigator.pushNamed(context, AppRoutes.progress);
+        Get.toNamed('/progress');
         break;
       case 2:
-        Navigator.pushNamed(context, AppRoutes.settings);
+        Get.toNamed('/settings');
         break;
     }
   }
-  
+
   @override
   Widget build(BuildContext context) {
-    final user = Provider.of<AuthProvider>(context).currentUser;
+    final user = AuthService.instance.currentUser;
     
     return Scaffold(
-      backgroundColor: AppConstants.backgroundColor,
-      appBar: _buildAppBar(user?.name ?? 'User'),
-      body: Consumer<LessonProvider>(
-        builder: (context, lessonProvider, child) {
-          if (lessonProvider.isLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          
-          return SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildSearchBar(lessonProvider),
-                _buildCategoryTabs(lessonProvider),
-                _buildProgressSummary(user),
-                _buildRecommendedSection(lessonProvider),
-                _buildAllLessonsSection(lessonProvider),
-              ],
-            ),
-          );
-        },
-      ),
-      bottomNavigationBar: _buildBottomNavigationBar(),
-    );
-  }
-  
-  PreferredSizeWidget _buildAppBar(String userName) {
-    return AppBar(
-      backgroundColor: Colors.white,
-      elevation: 0,
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Hello, $userName!',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: AppConstants.textColor,
-            ),
-          ),
-          const Text(
-            'Ready to learn today?',
-            style: TextStyle(
-              fontSize: 14,
-              color: AppConstants.subtitleColor,
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        Stack(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            IconButton(
-              icon: const Icon(
-                Icons.notifications_outlined,
-                color: AppConstants.textColor,
+            Text(
+              'Hello, ${user?.name ?? 'Student'}! 👋',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textDark,
               ),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Notifications feature coming soon!'),
-                  ),
-                );
-              },
             ),
-            Positioned(
-              right: 8,
-              top: 8,
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: AppConstants.errorColor,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                constraints: const BoxConstraints(
-                  minWidth: 14,
-                  minHeight: 14,
-                ),
-                child: const Text(
-                  '3',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 8,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
+            const Text(
+              'Ready to learn today?',
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.textLight,
               ),
             ),
           ],
         ),
-      ],
-    );
-  }
-  
-  Widget _buildSearchBar(LessonProvider lessonProvider) {
-    return Padding(
-      padding: const EdgeInsets.all(AppConstants.spacing),
-      child: TextField(
-        controller: _searchController,
-        decoration: InputDecoration(
-          hintText: 'Search lessons...',
-          prefixIcon: const Icon(Icons.search, color: AppConstants.subtitleColor),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AppConstants.borderRadius),
-            borderSide: BorderSide.none,
-          ),
-          filled: true,
-          fillColor: Colors.white,
-        ),
-        onChanged: (value) {
-          lessonProvider.setSearchQuery(value);
-        },
-      ),
-    );
-  }
-  
-  Widget _buildCategoryTabs(LessonProvider lessonProvider) {
-    return Container(
-      height: 50,
-      margin: const EdgeInsets.symmetric(vertical: AppConstants.smallSpacing),
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing),
-        itemCount: AppConstants.categories.length,
-        itemBuilder: (context, index) {
-          final category = AppConstants.categories[index];
-          final isSelected = lessonProvider.selectedCategory == category;
-          
-          return Container(
-            margin: const EdgeInsets.only(right: AppConstants.smallSpacing),
-            child: FilterChip(
-              label: Text(category),
-              selected: isSelected,
-              onSelected: (selected) {
-                lessonProvider.setCategory(category);
-              },
-              backgroundColor: Colors.white,
-              selectedColor: AppConstants.primaryColor.withOpacity(0.1),
-              checkmarkColor: AppConstants.primaryColor,
-              labelStyle: TextStyle(
-                color: isSelected ? AppConstants.primaryColor : AppConstants.textColor,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-  
-  Widget _buildProgressSummary(user) {
-    return Container(
-      margin: const EdgeInsets.all(AppConstants.spacing),
-      padding: const EdgeInsets.all(AppConstants.spacing),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppConstants.primaryColor,
-            AppConstants.primaryColor.withOpacity(0.8),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(AppConstants.borderRadius),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Your Progress',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
+        actions: [
+          Stack(
             children: [
-              Expanded(
-                child: _buildProgressItem(
-                  'Lessons\nCompleted',
-                  '${user?.totalLessonsCompleted ?? 0}',
-                ),
+              IconButton(
+                icon: const Icon(Icons.notifications_outlined),
+                onPressed: () {
+                  Get.snackbar(
+                    'Notifications',
+                    'No new notifications',
+                    backgroundColor: AppColors.primary,
+                    colorText: Colors.white,
+                  );
+                },
               ),
-              Expanded(
-                child: _buildProgressItem(
-                  'Overall\nProgress',
-                  '${(user?.overallProgress ?? 0).toInt()}%',
-                ),
-              ),
-              Expanded(
-                child: _buildProgressItem(
-                  'Current\nStreak',
-                  '7 days',
+              Positioned(
+                right: 8,
+                top: 8,
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: AppColors.error,
+                    shape: BoxShape.circle,
+                  ),
                 ),
               ),
             ],
           ),
         ],
       ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppConstants.defaultPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildProgressSummary(),
+            const SizedBox(height: 24),
+            _buildSearchBar(),
+            const SizedBox(height: 24),
+            _buildCategoryTabs(),
+            const SizedBox(height: 24),
+            _buildRecommendedSection(),
+            const SizedBox(height: 24),
+            _buildRecentLessons(),
+            const SizedBox(height: 24),
+            _buildAllLessons(),
+          ],
+        ),
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _selectedBottomNavIndex,
+        onTap: _onBottomNavTapped,
+        selectedItemColor: AppColors.primary,
+        unselectedItemColor: AppColors.textLight,
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.home),
+            label: 'Home',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.trending_up),
+            label: 'Progress',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.settings),
+            label: 'Settings',
+          ),
+        ],
+      ),
     );
   }
-  
-  Widget _buildProgressItem(String label, String value) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            color: Colors.white70,
-          ),
-          textAlign: TextAlign.center,
-        ),
-      ],
-    );
-  }
-  
-  Widget _buildRecommendedSection(LessonProvider lessonProvider) {
-    final recommendedLessons = lessonProvider.getRecommendedLessons();
+
+  Widget _buildProgressSummary() {
+    final user = AuthService.instance.currentUser;
     
-    if (recommendedLessons.isEmpty) return const SizedBox();
+    return Card(
+      elevation: AppConstants.cardElevation,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(AppConstants.defaultPadding),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+          gradient: const LinearGradient(
+            colors: [AppColors.primary, AppColors.primaryLight],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Your Progress',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${user?.totalLessonsCompleted ?? 0} lessons completed',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Colors.white70,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  LinearProgressIndicator(
+                    value: user?.overallProgress ?? 0.0,
+                    backgroundColor: Colors.white30,
+                    valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${((user?.overallProgress ?? 0.0) * 100).toInt()}% complete',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(30),
+              ),
+              child: const Icon(
+                Icons.school,
+                size: 30,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return TextField(
+      controller: _searchController,
+      onChanged: (value) => _lessonService.setSearchQuery(value),
+      decoration: InputDecoration(
+        hintText: 'Search lessons...',
+        prefixIcon: const Icon(Icons.search, color: AppColors.textLight),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+          borderSide: const BorderSide(color: AppColors.primary),
+        ),
+        filled: true,
+        fillColor: Colors.white,
+      ),
+    );
+  }
+
+  Widget _buildCategoryTabs() {
+    return Obx(() {
+      return SizedBox(
+        height: 40,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: AppConstants.categories.length,
+          itemBuilder: (context, index) {
+            final category = AppConstants.categories[index];
+            final isSelected = category == _lessonService.selectedCategory;
+            
+            return Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: FilterChip(
+                label: Text(category),
+                selected: isSelected,
+                onSelected: (selected) {
+                  _lessonService.setCategory(category);
+                },
+                selectedColor: AppColors.primary,
+                checkmarkColor: Colors.white,
+                labelStyle: TextStyle(
+                  color: isSelected ? Colors.white : AppColors.textDark,
+                  fontWeight: FontWeight.w500,
+                ),
+                backgroundColor: Colors.white,
+                side: BorderSide(
+                  color: isSelected ? AppColors.primary : AppColors.border,
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    });
+  }
+
+  Widget _buildRecommendedSection() {
+    final recommendedLessons = _lessonService.getRecommendedLessons();
     
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.all(AppConstants.spacing),
-          child: Text(
-            'Recommended for You',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: AppConstants.textColor,
-            ),
+        const Text(
+          'Recommended for You',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textDark,
           ),
         ),
+        const SizedBox(height: 16),
         SizedBox(
-          height: 200,
+          height: 280,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacing),
             itemCount: recommendedLessons.length,
             itemBuilder: (context, index) {
               final lesson = recommendedLessons[index];
               return Container(
-                width: 300,
-                margin: const EdgeInsets.only(right: AppConstants.spacing),
+                width: 250,
+                margin: const EdgeInsets.only(right: 16),
                 child: LessonCard(
                   lesson: lesson,
-                  onTap: () => _navigateToLessonDetail(lesson),
+                  onTap: () => _navigateToLesson(lesson),
                 ),
               );
             },
@@ -323,83 +319,100 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ],
     );
   }
-  
-  Widget _buildAllLessonsSection(LessonProvider lessonProvider) {
+
+  Widget _buildRecentLessons() {
+    final recentLessons = _lessonService.getRecentLessons();
+    
+    if (recentLessons.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.all(AppConstants.spacing),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'All Lessons',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: AppConstants.textColor,
-                ),
-              ),
-              Text(
-                '${lessonProvider.lessons.length} lessons',
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: AppConstants.subtitleColor,
-                ),
-              ),
-            ],
+        const Text(
+          'Continue Learning',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textDark,
           ),
         ),
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: lessonProvider.lessons.length,
-          itemBuilder: (context, index) {
-            final lesson = lessonProvider.lessons[index];
-            return LessonCard(
-              lesson: lesson,
-              onTap: () => _navigateToLessonDetail(lesson),
+        const SizedBox(height: 16),
+        ...recentLessons.map((lesson) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: LessonCard(
+            lesson: lesson,
+            onTap: () => _navigateToLesson(lesson),
+            isCompact: true,
+          ),
+        )),
+      ],
+    );
+  }
+
+  Widget _buildAllLessons() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'All Lessons',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textDark,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Obx(() {
+          final lessons = _lessonService.filteredLessons;
+          
+          if (lessons.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.search_off,
+                      size: 64,
+                      color: AppColors.textHint,
+                    ),
+                    SizedBox(height: 16),
+                    Text(
+                      'No lessons found',
+                      style: TextStyle(
+                        fontSize: 18,
+                        color: AppColors.textLight,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             );
-          },
-        ),
+          }
+          
+          return ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: lessons.length,
+            itemBuilder: (context, index) {
+              final lesson = lessons[index];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: LessonCard(
+                  lesson: lesson,
+                  onTap: () => _navigateToLesson(lesson),
+                ),
+              );
+            },
+          );
+        }),
       ],
     );
   }
-  
-  Widget _buildBottomNavigationBar() {
-    return BottomNavigationBar(
-      currentIndex: _selectedBottomNavIndex,
-      onTap: _onBottomNavTapped,
-      type: BottomNavigationBarType.fixed,
-      backgroundColor: Colors.white,
-      selectedItemColor: AppConstants.primaryColor,
-      unselectedItemColor: AppConstants.subtitleColor,
-      items: const [
-        BottomNavigationBarItem(
-          icon: Icon(Icons.home_outlined),
-          activeIcon: Icon(Icons.home),
-          label: 'Home',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.trending_up_outlined),
-          activeIcon: Icon(Icons.trending_up),
-          label: 'Progress',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.settings_outlined),
-          activeIcon: Icon(Icons.settings),
-          label: 'Settings',
-        ),
-      ],
-    );
-  }
-  
-  void _navigateToLessonDetail(Lesson lesson) {
-    Navigator.pushNamed(
-      context,
-      AppRoutes.lessonDetail,
-      arguments: lesson,
-    );
+
+  void _navigateToLesson(Lesson lesson) {
+    Get.toNamed('/lesson-detail', arguments: lesson.id);
   }
 }

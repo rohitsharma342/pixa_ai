@@ -1,28 +1,29 @@
 name: pixa_ai
-description: An engaging mobile app to help children learn English through AI-powered speech recognition.
-
+description: An engaging and interactive mobile app designed to help children learn English.
 version: 1.0.0+1
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
-  flutter: ">=3.10.0"
+  flutter: ">=3.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  provider: ^6.1.1
+  cupertino_icons: ^1.0.2
+  get: ^4.6.6
+  shared_preferences: ^2.2.2
+  fl_chart: ^0.64.0
+  permission_handler: ^11.0.1
   speech_to_text: ^6.6.0
   audioplayers: ^5.2.1
-  fl_chart: ^0.65.0
-  cached_network_image: ^3.3.0
-  shared_preferences: ^2.2.2
-  permission_handler: ^11.1.0
-  animations: ^2.0.8
+  http: ^1.1.0
+  intl: ^0.18.1
+  flutter_svg: ^2.0.9
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.1
+  flutter_lints: ^3.0.0
 
 flutter:
   uses-material-design: true

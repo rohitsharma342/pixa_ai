@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
+import 'package:get/get.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
+import '../utils/colors.dart';
 import '../utils/constants.dart';
-import '../utils/app_routes.dart';
+import '../utils/validators.dart';
+import '../services/auth_service.dart';
 
 class RegistrationScreen extends StatefulWidget {
-  const RegistrationScreen({super.key});
-  
+  const RegistrationScreen({Key? key}) : super(key: key);
+
   @override
   State<RegistrationScreen> createState() => _RegistrationScreenState();
 }
@@ -19,7 +20,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  
+  bool _isLoading = false;
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -28,212 +30,168 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     _confirmPasswordController.dispose();
     super.dispose();
   }
-  
-  String? _validateName(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Please enter your name';
-    }
-    if (value.length < 2) {
-      return 'Name must be at least 2 characters';
-    }
-    return null;
-  }
-  
-  String? _validateEmail(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Please enter your email';
-    }
-    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
-      return 'Please enter a valid email';
-    }
-    return null;
-  }
-  
-  String? _validatePassword(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Please enter a password';
-    }
-    if (value.length < 6) {
-      return 'Password must be at least 6 characters';
-    }
-    return null;
-  }
-  
-  String? _validateConfirmPassword(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Please confirm your password';
-    }
-    if (value != _passwordController.text) {
-      return 'Passwords do not match';
-    }
-    return null;
-  }
-  
-  void _handleRegister() async {
-    if (_formKey.currentState!.validate()) {
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      
-      final success = await authProvider.register(
+
+  Future<void> _register() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final success = await AuthService.instance.register(
         _nameController.text.trim(),
         _emailController.text.trim(),
         _passwordController.text,
       );
-      
-      if (!mounted) return;
-      
+
       if (success) {
-        Navigator.pushReplacementNamed(context, AppRoutes.dashboard);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(authProvider.errorMessage ?? 'Registration failed'),
-            backgroundColor: AppConstants.errorColor,
-          ),
+        Get.offAllNamed('/dashboard');
+        Get.snackbar(
+          'Success',
+          'Account created successfully!',
+          backgroundColor: AppColors.success,
+          colorText: Colors.white,
         );
+      } else {
+        Get.snackbar(
+          'Registration Failed',
+          'Unable to create account. Please try again.',
+          backgroundColor: AppColors.error,
+          colorText: Colors.white,
+        );
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'An error occurred. Please try again.',
+        backgroundColor: AppColors.error,
+        colorText: Colors.white,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
       }
     }
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppConstants.backgroundColor,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppConstants.textColor),
-          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
+          onPressed: () => Get.back(),
         ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppConstants.largeSpacing),
+          padding: const EdgeInsets.all(AppConstants.defaultPadding),
           child: Form(
             key: _formKey,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildHeader(),
-                const SizedBox(height: 40),
-                _buildRegistrationForm(),
+                const SizedBox(height: 20),
+                const Center(
+                  child: Column(
+                    children: [
+                      Text(
+                        'Create Account',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'Join thousands of learners and start your English journey',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: AppColors.textLight,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 48),
+                CustomTextField(
+                  label: 'Full Name',
+                  hintText: 'Enter your full name',
+                  controller: _nameController,
+                  validator: Validators.validateName,
+                  prefixIcon: const Icon(Icons.person_outline),
+                ),
                 const SizedBox(height: 24),
-                _buildRegisterButton(),
-                const SizedBox(height: 40),
-                _buildSignInLink(),
+                CustomTextField(
+                  label: 'Email',
+                  hintText: 'Enter your email',
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  validator: Validators.validateEmail,
+                  prefixIcon: const Icon(Icons.email_outlined),
+                ),
+                const SizedBox(height: 24),
+                CustomTextField(
+                  label: 'Password',
+                  hintText: 'Enter your password',
+                  controller: _passwordController,
+                  isPassword: true,
+                  validator: Validators.validatePassword,
+                  prefixIcon: const Icon(Icons.lock_outline),
+                ),
+                const SizedBox(height: 24),
+                CustomTextField(
+                  label: 'Confirm Password',
+                  hintText: 'Confirm your password',
+                  controller: _confirmPasswordController,
+                  isPassword: true,
+                  validator: (value) => Validators.validateConfirmPassword(
+                    value,
+                    _passwordController.text,
+                  ),
+                  prefixIcon: const Icon(Icons.lock_outline),
+                ),
+                const SizedBox(height: 32),
+                CustomButton(
+                  text: 'Create Account',
+                  onPressed: _register,
+                  isLoading: _isLoading,
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'Already have an account? ',
+                      style: TextStyle(
+                        color: AppColors.textLight,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => Get.back(),
+                      child: const Text(
+                        'Sign In',
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
         ),
       ),
-    );
-  }
-  
-  Widget _buildHeader() {
-    return const Column(
-      children: [
-        Text(
-          'Create Account',
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: AppConstants.textColor,
-          ),
-        ),
-        SizedBox(height: 8),
-        Text(
-          'Join us and start your learning adventure',
-          style: TextStyle(
-            fontSize: 16,
-            color: AppConstants.subtitleColor,
-          ),
-          textAlign: TextAlign.center,
-        ),
-      ],
-    );
-  }
-  
-  Widget _buildRegistrationForm() {
-    return Column(
-      children: [
-        CustomTextField(
-          label: 'Full Name',
-          hint: 'Enter your full name',
-          controller: _nameController,
-          keyboardType: TextInputType.name,
-          prefixIcon: Icons.person_outlined,
-          validator: _validateName,
-        ),
-        const SizedBox(height: AppConstants.spacing),
-        CustomTextField(
-          label: 'Email',
-          hint: 'Enter your email',
-          controller: _emailController,
-          keyboardType: TextInputType.emailAddress,
-          prefixIcon: Icons.email_outlined,
-          validator: _validateEmail,
-        ),
-        const SizedBox(height: AppConstants.spacing),
-        CustomTextField(
-          label: 'Password',
-          hint: 'Create a password',
-          controller: _passwordController,
-          isPassword: true,
-          prefixIcon: Icons.lock_outlined,
-          validator: _validatePassword,
-        ),
-        const SizedBox(height: AppConstants.spacing),
-        CustomTextField(
-          label: 'Confirm Password',
-          hint: 'Confirm your password',
-          controller: _confirmPasswordController,
-          isPassword: true,
-          prefixIcon: Icons.lock_outlined,
-          validator: _validateConfirmPassword,
-        ),
-      ],
-    );
-  }
-  
-  Widget _buildRegisterButton() {
-    return Consumer<AuthProvider>(
-      builder: (context, authProvider, child) {
-        return CustomButton(
-          text: 'Create Account',
-          onPressed: _handleRegister,
-          isLoading: authProvider.isLoading,
-          width: double.infinity,
-          height: 56,
-        );
-      },
-    );
-  }
-  
-  Widget _buildSignInLink() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Text(
-          'Already have an account? ',
-          style: TextStyle(
-            fontSize: 14,
-            color: AppConstants.subtitleColor,
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-          },
-          child: const Text(
-            'Sign In',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: AppConstants.primaryColor,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

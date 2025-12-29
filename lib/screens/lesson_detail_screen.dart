@@ -1,276 +1,224 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:audioplayers/audioplayers.dart';
-import '../models/lesson.dart';
-import '../models/progress.dart';
-import '../services/speech_service.dart';
+import 'package:get/get.dart';
 import '../widgets/custom_button.dart';
+import '../widgets/audio_player_widget.dart';
+import '../utils/colors.dart';
 import '../utils/constants.dart';
+import '../services/lesson_service.dart';
+import '../services/speech_service.dart';
+import '../models/lesson.dart';
 
 class LessonDetailScreen extends StatefulWidget {
-  const LessonDetailScreen({super.key});
-  
+  const LessonDetailScreen({Key? key}) : super(key: key);
+
   @override
   State<LessonDetailScreen> createState() => _LessonDetailScreenState();
 }
 
 class _LessonDetailScreenState extends State<LessonDetailScreen> {
-  late Lesson lesson;
-  final AudioPlayer _audioPlayer = AudioPlayer();
-  final SpeechService _speechService = SpeechService();
-  
-  bool _isPlayingAudio = false;
+  final SpeechService _speechService = Get.put(SpeechService());
+  Lesson? _lesson;
+  Map<String, dynamic>? _feedback;
   bool _isRecording = false;
-  bool _isAnalyzing = false;
-  String _recordedText = '';
-  double _pronunciationScore = 0.0;
-  Map<String, String> _feedback = {};
-  
+  String _selectedPhrase = '';
+
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    lesson = ModalRoute.of(context)!.settings.arguments as Lesson;
+  void initState() {
+    super.initState();
+    _loadLesson();
   }
-  
-  @override
-  void dispose() {
-    _audioPlayer.dispose();
-    super.dispose();
+
+  void _loadLesson() {
+    final lessonId = Get.arguments as String?;
+    if (lessonId != null) {
+      _lesson = LessonService.instance.getLessonById(lessonId);
+      setState(() {});
+    }
   }
-  
-  Future<void> _playAudio() async {
-    if (_isPlayingAudio) {
-      await _audioPlayer.stop();
+
+  Future<void> _startRecording(String targetPhrase) async {
+    setState(() {
+      _selectedPhrase = targetPhrase;
+      _isRecording = true;
+      _feedback = null;
+    });
+
+    try {
+      await _speechService.startListening();
+    } catch (e) {
       setState(() {
-        _isPlayingAudio = false;
+        _isRecording = false;
+      });
+      Get.snackbar(
+        'Error',
+        'Failed to start recording: $e',
+        backgroundColor: AppColors.error,
+        colorText: Colors.white,
+      );
+    }
+  }
+
+  Future<void> _stopRecording() async {
+    setState(() {
+      _isRecording = false;
+    });
+
+    await _speechService.stopListening();
+
+    if (_speechService.recognizedText.isNotEmpty) {
+      final analysis = _speechService.analyzePronunciation(
+        _selectedPhrase,
+        _speechService.recognizedText,
+      );
+      
+      setState(() {
+        _feedback = analysis;
       });
     } else {
-      setState(() {
-        _isPlayingAudio = true;
-      });
-      
-      // Simulate audio playback since we don't have real audio URLs
-      await Future.delayed(const Duration(seconds: 3));
-      
-      if (mounted) {
-        setState(() {
-          _isPlayingAudio = false;
-        });
-      }
-    }
-  }
-  
-  Future<void> _startRecording() async {
-    try {
-      final isInitialized = await _speechService.initialize();
-      if (!isInitialized) {
-        _showErrorDialog('Microphone permission is required for speech recognition.');
-        return;
-      }
-      
-      setState(() {
-        _isRecording = true;
-        _recordedText = '';
-        _pronunciationScore = 0.0;
-        _feedback.clear();
-      });
-      
-      await _speechService.startListening(
-        onResult: (recognizedWords) {
-          setState(() {
-            _recordedText = recognizedWords;
-          });
-        },
+      Get.snackbar(
+        'No Speech Detected',
+        'Please try speaking more clearly',
+        backgroundColor: AppColors.warning,
+        colorText: Colors.white,
       );
-      
-    } catch (e) {
-      _showErrorDialog('Failed to start recording: ${e.toString()}');
     }
   }
-  
-  Future<void> _stopRecording() async {
-    try {
-      await _speechService.stopListening();
-      setState(() {
-        _isRecording = false;
-        _isAnalyzing = true;
-      });
-      
-      // Analyze pronunciation
-      final score = await _speechService.analyzePronunciation(
-        lesson.content,
-        _recordedText,
-      );
-      
-      final feedback = _speechService.generateFeedback(score);
-      
-      setState(() {
-        _pronunciationScore = score;
-        _feedback = feedback;
-        _isAnalyzing = false;
-      });
-      
-    } catch (e) {
-      setState(() {
-        _isRecording = false;
-        _isAnalyzing = false;
-      });
-      _showErrorDialog('Failed to analyze speech: ${e.toString()}');
-    }
-  }
-  
-  void _showErrorDialog(String message) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Error'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
-  
+
   @override
   Widget build(BuildContext context) {
+    if (_lesson == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Loading...')),
+        body: const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
     return Scaffold(
-      backgroundColor: AppConstants.backgroundColor,
-      appBar: _buildAppBar(),
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text(_lesson!.title),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Get.back(),
+        ),
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppConstants.spacing),
+        padding: const EdgeInsets.all(AppConstants.defaultPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildLessonHeader(),
-            const SizedBox(height: AppConstants.largeSpacing),
+            const SizedBox(height: 24),
             _buildLessonContent(),
-            const SizedBox(height: AppConstants.largeSpacing),
+            const SizedBox(height: 24),
             _buildAudioSection(),
-            const SizedBox(height: AppConstants.largeSpacing),
-            _buildSpeechSection(),
-            if (_feedback.isNotEmpty) ...[
-              const SizedBox(height: AppConstants.largeSpacing),
+            const SizedBox(height: 24),
+            _buildPracticeSection(),
+            if (_feedback != null) ...<Widget>[
+              const SizedBox(height: 24),
               _buildFeedbackSection(),
             ],
-            const SizedBox(height: AppConstants.largeSpacing),
-            _buildActionButtons(),
+            const SizedBox(height: 32),
+            _buildNavigationButtons(),
           ],
         ),
       ),
     );
   }
-  
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      title: Text(
-        lesson.title,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.bookmark_outline),
-          onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Lesson bookmarked!'),
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-  
+
   Widget _buildLessonHeader() {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (lesson.imageUrl != null) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppConstants.borderRadius),
-                child: CachedNetworkImage(
-                  imageUrl: lesson.imageUrl!,
-                  width: double.infinity,
+      elevation: AppConstants.cardElevation,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(AppConstants.defaultRadius),
+              topRight: Radius.circular(AppConstants.defaultRadius),
+            ),
+            child: Image.network(
+              _lesson!.image,
+              height: 200,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return Container(
                   height: 200,
-                  fit: BoxFit.cover,
-                  placeholder: (context, url) => const Center(
-                    child: CircularProgressIndicator(),
+                  color: AppColors.background,
+                  child: const Icon(
+                    Icons.image,
+                    size: 80,
+                    color: AppColors.textHint,
                   ),
-                  errorWidget: (context, url, error) => Container(
-                    height: 200,
-                    color: Colors.grey.shade200,
-                    child: const Icon(
-                      Icons.image,
-                      size: 50,
-                      color: AppConstants.subtitleColor,
-                    ),
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppConstants.defaultPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _lesson!.title,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textDark,
                   ),
                 ),
-              ),
-              const SizedBox(height: AppConstants.spacing),
-            ],
-            Text(
-              lesson.description,
-              style: const TextStyle(
-                fontSize: 16,
-                color: AppConstants.subtitleColor,
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing),
-            Row(
-              children: [
-                _buildInfoChip(lesson.category, Icons.category),
-                const SizedBox(width: 8),
-                _buildInfoChip(lesson.difficulty, Icons.speed),
-                const SizedBox(width: 8),
-                _buildInfoChip('${lesson.duration} min', Icons.access_time),
+                const SizedBox(height: 8),
+                Text(
+                  _lesson!.description,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    color: AppColors.textLight,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    _buildInfoChip(_lesson!.category, AppColors.primary),
+                    const SizedBox(width: 8),
+                    _buildInfoChip(_lesson!.difficulty, AppColors.secondary),
+                    const Spacer(),
+                    Icon(
+                      Icons.schedule,
+                      size: 16,
+                      color: AppColors.textLight,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _lesson!.duration,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textLight,
+                      ),
+                    ),
+                  ],
+                ),
               ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-  
-  Widget _buildInfoChip(String label, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppConstants.primaryColor.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: AppConstants.primaryColor),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppConstants.primaryColor,
-              fontWeight: FontWeight.w500,
             ),
           ),
         ],
       ),
     );
   }
-  
+
   Widget _buildLessonContent() {
     return Card(
+      elevation: AppConstants.cardElevation,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing),
+        padding: const EdgeInsets.all(AppConstants.defaultPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -278,29 +226,17 @@ class _LessonDetailScreenState extends State<LessonDetailScreen> {
               'Lesson Content',
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppConstants.textColor,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textDark,
               ),
             ),
-            const SizedBox(height: AppConstants.spacing),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppConstants.spacing),
-              decoration: BoxDecoration(
-                color: AppConstants.backgroundColor,
-                borderRadius: BorderRadius.circular(AppConstants.borderRadius),
-                border: Border.all(
-                  color: Colors.grey.shade300,
-                  width: 1,
-                ),
-              ),
-              child: Text(
-                lesson.content,
-                style: const TextStyle(
-                  fontSize: 16,
-                  height: 1.5,
-                  color: AppConstants.textColor,
-                ),
+            const SizedBox(height: 16),
+            Text(
+              _lesson!.content,
+              style: const TextStyle(
+                fontSize: 16,
+                color: AppColors.textDark,
+                height: 1.5,
               ),
             ),
           ],
@@ -308,42 +244,24 @@ class _LessonDetailScreenState extends State<LessonDetailScreen> {
       ),
     );
   }
-  
+
   Widget _buildAudioSection() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Listen to Native Speaker',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppConstants.textColor,
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing),
-            Center(
-              child: CustomButton(
-                text: _isPlayingAudio ? 'Stop Audio' : 'Play Audio',
-                icon: _isPlayingAudio ? Icons.stop : Icons.play_arrow,
-                onPressed: _playAudio,
-                isLoading: false,
-                width: 200,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return AudioPlayerWidget(
+      audioUrl: _lesson!.audioUrl,
+      text: _lesson!.keyPhrases.isNotEmpty 
+          ? _lesson!.keyPhrases.first 
+          : 'Practice pronunciation',
     );
   }
-  
-  Widget _buildSpeechSection() {
+
+  Widget _buildPracticeSection() {
     return Card(
+      elevation: AppConstants.cardElevation,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing),
+        padding: const EdgeInsets.all(AppConstants.defaultPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -351,223 +269,236 @@ class _LessonDetailScreenState extends State<LessonDetailScreen> {
               'Practice Speaking',
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppConstants.textColor,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textDark,
               ),
             ),
-            const SizedBox(height: AppConstants.spacing),
-            if (_recordedText.isNotEmpty) ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppConstants.spacing),
-                decoration: BoxDecoration(
-                  color: AppConstants.backgroundColor,
-                  borderRadius: BorderRadius.circular(AppConstants.borderRadius),
-                  border: Border.all(
-                    color: Colors.grey.shade300,
-                    width: 1,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'What you said:',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: AppConstants.subtitleColor,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _recordedText,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        color: AppConstants.textColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppConstants.spacing),
-            ],
-            Center(
-              child: Column(
-                children: [
-                  CustomButton(
-                    text: _isRecording 
-                        ? 'Stop Recording' 
-                        : _isAnalyzing 
-                            ? 'Analyzing...' 
-                            : 'Start Recording',
-                    icon: _isRecording ? Icons.stop : Icons.mic,
-                    onPressed: _isRecording ? _stopRecording : _startRecording,
-                    isLoading: _isAnalyzing,
-                    backgroundColor: _isRecording ? AppConstants.errorColor : null,
-                    width: 200,
-                  ),
-                  if (_isRecording) ...[
-                    const SizedBox(height: AppConstants.spacing),
-                    const Text(
-                      'Listening...',
-                      style: TextStyle(
-                        color: AppConstants.subtitleColor,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
-                ],
+            const SizedBox(height: 16),
+            const Text(
+              'Choose a phrase to practice:',
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.textLight,
               ),
             ),
+            const SizedBox(height: 12),
+            ...(_lesson!.keyPhrases.isNotEmpty 
+                ? _lesson!.keyPhrases 
+                : ['Practice pronunciation']
+            ).map((phrase) => _buildPhraseCard(phrase)),
           ],
         ),
       ),
     );
   }
-  
-  Widget _buildFeedbackSection() {
-    Color scoreColor = AppConstants.errorColor;
-    if (_pronunciationScore >= 75) {
-      scoreColor = AppConstants.successColor;
-    } else if (_pronunciationScore >= 50) {
-      scoreColor = AppConstants.warningColor;
-    }
+
+  Widget _buildPhraseCard(String phrase) {
+    final isSelected = phrase == _selectedPhrase;
     
     return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(
+          color: isSelected ? AppColors.primary : AppColors.border,
+          width: isSelected ? 2 : 1,
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing),
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                phrase,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                  color: isSelected ? AppColors.primary : AppColors.textDark,
+                ),
+              ),
+            ),
+            Obx(() {
+              return IconButton(
+                onPressed: _speechService.isListening && isSelected
+                    ? _stopRecording
+                    : () => _startRecording(phrase),
+                icon: Icon(
+                  _speechService.isListening && isSelected
+                      ? Icons.stop_circle
+                      : Icons.mic_none,
+                  color: _speechService.isListening && isSelected
+                      ? AppColors.error
+                      : AppColors.primary,
+                  size: 28,
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFeedbackSection() {
+    final feedback = _feedback!;
+    final score = feedback['score'] as int;
+    final accuracy = feedback['accuracy'] as double;
+    final feedbackText = feedback['feedback'] as String;
+    final errors = feedback['errors'] as List<String>;
+    final suggestions = feedback['suggestions'] as List<String>;
+    
+    return Card(
+      elevation: AppConstants.cardElevation,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppConstants.defaultPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Pronunciation Feedback',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppConstants.textColor,
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing),
             Row(
               children: [
-                Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: scoreColor,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Text(
-                      '${_pronunciationScore.toInt()}%',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                const Text(
+                  'Pronunciation Feedback',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textDark,
                   ),
                 ),
-                const SizedBox(width: AppConstants.spacing),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _feedback['level'] ?? '',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: scoreColor,
-                        ),
-                      ),
-                      Text(
-                        _feedback['message'] ?? '',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppConstants.subtitleColor,
-                        ),
-                      ),
-                    ],
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _getScoreColor(accuracy),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '$score%',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ],
             ),
-            if (_feedback['tips']?.isNotEmpty == true) ...[
-              const SizedBox(height: AppConstants.spacing),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppConstants.spacing),
-                decoration: BoxDecoration(
-                  color: AppConstants.backgroundColor,
-                  borderRadius: BorderRadius.circular(AppConstants.borderRadius),
-                  border: Border.all(
-                    color: scoreColor.withOpacity(0.3),
-                    width: 1,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Tips for Improvement:',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: AppConstants.textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _feedback['tips'] ?? '',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: AppConstants.subtitleColor,
-                      ),
-                    ),
-                  ],
+            const SizedBox(height: 16),
+            LinearProgressIndicator(
+              value: accuracy,
+              backgroundColor: AppColors.border,
+              valueColor: AlwaysStoppedAnimation<Color>(_getScoreColor(accuracy)),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              feedbackText,
+              style: const TextStyle(
+                fontSize: 16,
+                color: AppColors.textDark,
+              ),
+            ),
+            if (errors.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 16),
+              const Text(
+                'Areas to improve:',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textDark,
                 ),
               ),
+              ...errors.map((error) => Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '• $error',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textLight,
+                  ),
+                ),
+              )),
+            ],
+            if (suggestions.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 16),
+              const Text(
+                'Suggestions:',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textDark,
+                ),
+              ),
+              ...suggestions.map((suggestion) => Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '• $suggestion',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textLight,
+                  ),
+                ),
+              )),
             ],
           ],
         ),
       ),
     );
   }
-  
-  Widget _buildActionButtons() {
+
+  Widget _buildNavigationButtons() {
     return Row(
       children: [
         Expanded(
           child: CustomButton(
-            text: 'Practice Again',
-            onPressed: () {
-              setState(() {
-                _recordedText = '';
-                _pronunciationScore = 0.0;
-                _feedback.clear();
-              });
-            },
+            text: 'Back to Lessons',
+            onPressed: () => Get.back(),
             isOutlined: true,
           ),
         ),
-        const SizedBox(width: AppConstants.spacing),
+        const SizedBox(width: 16),
         Expanded(
           child: CustomButton(
             text: 'Next Lesson',
             onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Great job! Keep learning!'),
-                  backgroundColor: AppConstants.successColor,
-                ),
+              Get.snackbar(
+                'Coming Soon',
+                'Next lesson feature will be available soon',
+                backgroundColor: AppColors.primary,
+                colorText: Colors.white,
               );
             },
           ),
         ),
       ],
     );
+  }
+
+  Widget _buildInfoChip(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  Color _getScoreColor(double accuracy) {
+    if (accuracy >= 0.8) return AppColors.success;
+    if (accuracy >= 0.6) return AppColors.warning;
+    return AppColors.error;
   }
 }

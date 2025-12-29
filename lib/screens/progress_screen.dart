@@ -1,163 +1,302 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/progress_provider.dart';
+import 'package:get/get.dart';
 import '../widgets/progress_chart.dart';
+import '../utils/colors.dart';
 import '../utils/constants.dart';
+import '../services/auth_service.dart';
 
 class ProgressScreen extends StatefulWidget {
-  const ProgressScreen({super.key});
-  
+  const ProgressScreen({Key? key}) : super(key: key);
+
   @override
   State<ProgressScreen> createState() => _ProgressScreenState();
 }
 
 class _ProgressScreenState extends State<ProgressScreen> {
-  String _selectedPeriod = 'Last 4 Weeks';
-  final List<String> _periods = ['Last Week', 'Last 4 Weeks', 'Last 3 Months', 'All Time'];
+  String _selectedTimeRange = 'Week';
+  final List<String> _timeRanges = ['Week', 'Month', 'Year'];
   
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<ProgressProvider>(context, listen: false).loadProgress();
-    });
-  }
+  // Sample progress data
+  final List<double> _weeklyScores = [75, 82, 78, 85, 90, 88, 92];
+  final List<double> _monthlyScores = [78, 82, 85, 88];
+  final List<double> _yearlyScores = [70, 75, 80, 85, 88, 90, 92, 89, 91, 93, 95, 96];
   
+  final List<Map<String, dynamic>> _achievements = [
+    {
+      'title': 'First Lesson Completed',
+      'description': 'Completed your first lesson',
+      'icon': Icons.school,
+      'color': AppColors.success,
+      'date': 'March 15, 2024',
+      'earned': true,
+    },
+    {
+      'title': 'Pronunciation Pro',
+      'description': 'Achieved 90% accuracy in pronunciation',
+      'icon': Icons.record_voice_over,
+      'color': AppColors.primary,
+      'date': 'March 18, 2024',
+      'earned': true,
+    },
+    {
+      'title': 'Vocabulary Master',
+      'description': 'Learn 100 new words',
+      'icon': Icons.library_books,
+      'color': AppColors.warning,
+      'date': 'Coming soon',
+      'earned': false,
+    },
+    {
+      'title': 'Grammar Genius',
+      'description': 'Complete all grammar lessons',
+      'icon': Icons.auto_fix_high,
+      'color': AppColors.secondary,
+      'date': 'Coming soon',
+      'earned': false,
+    },
+  ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppConstants.backgroundColor,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
-          'Your Progress',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
+        title: const Text('Your Progress'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Get.back(),
         ),
-        actions: [
-          PopupMenuButton<String>(
-            initialValue: _selectedPeriod,
-            onSelected: (String value) {
-              setState(() {
-                _selectedPeriod = value;
-              });
-            },
-            itemBuilder: (BuildContext context) {
-              return _periods.map((String period) {
-                return PopupMenuItem<String>(
-                  value: period,
-                  child: Text(period),
-                );
-              }).toList();
-            },
-            child: const Icon(Icons.more_vert),
-          ),
-        ],
       ),
-      body: Consumer<ProgressProvider>(
-        builder: (context, progressProvider, child) {
-          if (progressProvider.isLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(AppConstants.spacing),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildOverviewCards(progressProvider),
-                const SizedBox(height: AppConstants.largeSpacing),
-                _buildScoreChart(progressProvider),
-                const SizedBox(height: AppConstants.largeSpacing),
-                _buildLessonsChart(progressProvider),
-                const SizedBox(height: AppConstants.largeSpacing),
-                _buildMilestones(progressProvider),
-                const SizedBox(height: AppConstants.largeSpacing),
-                _buildRecentActivity(progressProvider),
-              ],
-            ),
-          );
-        },
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppConstants.defaultPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildOverviewCards(),
+            const SizedBox(height: 24),
+            _buildProgressChart(),
+            const SizedBox(height: 24),
+            _buildAchievements(),
+            const SizedBox(height: 24),
+            _buildLessonProgress(),
+          ],
+        ),
       ),
     );
   }
-  
-  Widget _buildOverviewCards(ProgressProvider progressProvider) {
+
+  Widget _buildOverviewCards() {
+    final user = AuthService.instance.currentUser;
+    
     return Row(
       children: [
         Expanded(
           child: _buildStatCard(
-            'Overall Progress',
-            '${progressProvider.getOverallProgress().toInt()}%',
-            Icons.trending_up,
-            AppConstants.primaryColor,
+            'Lessons\nCompleted',
+            '${user?.totalLessonsCompleted ?? 0}',
+            Icons.check_circle,
+            AppColors.success,
           ),
         ),
-        const SizedBox(width: AppConstants.spacing),
+        const SizedBox(width: 16),
         Expanded(
           child: _buildStatCard(
-            'Lessons Completed',
-            '${progressProvider.getTotalLessonsCompleted()}',
-            Icons.check_circle,
-            AppConstants.successColor,
+            'Average\nScore',
+            '87%',
+            Icons.trending_up,
+            AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: _buildStatCard(
+            'Study\nStreak',
+            '7 days',
+            Icons.local_fire_department,
+            AppColors.warning,
           ),
         ),
       ],
     );
   }
-  
-  Widget _buildStatCard(
-    String title,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
+
+  Widget _buildStatCard(String title, String value, IconData icon, Color color) {
     return Card(
+      elevation: AppConstants.cardElevation,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing),
+        padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon, color: color, size: 24),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '+12%',
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
+            Icon(
+              icon,
+              size: 32,
+              color: color,
             ),
-            const SizedBox(height: AppConstants.spacing),
+            const SizedBox(height: 8),
             Text(
               value,
               style: const TextStyle(
-                fontSize: 24,
+                fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: AppConstants.textColor,
+                color: AppColors.textDark,
               ),
             ),
             const SizedBox(height: 4),
             Text(
               title,
               style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textLight,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProgressChart() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text(
+              'Performance',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textDark,
+              ),
+            ),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.border),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: DropdownButton<String>(
+                value: _selectedTimeRange,
+                underline: const SizedBox.shrink(),
+                items: _timeRanges.map((range) {
+                  return DropdownMenuItem(
+                    value: range,
+                    child: Text(range),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _selectedTimeRange = value!;
+                  });
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ProgressChart(
+          weeklyScores: _getScoresForTimeRange(),
+          title: 'Accuracy Score Over Time',
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAchievements() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Achievements',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textDark,
+          ),
+        ),
+        const SizedBox(height: 16),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+            childAspectRatio: 1.2,
+          ),
+          itemCount: _achievements.length,
+          itemBuilder: (context, index) {
+            final achievement = _achievements[index];
+            return _buildAchievementCard(achievement);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAchievementCard(Map<String, dynamic> achievement) {
+    final isEarned = achievement['earned'] as bool;
+    
+    return Card(
+      elevation: AppConstants.cardElevation,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+          color: isEarned ? Colors.white : AppColors.background,
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: isEarned 
+                    ? achievement['color'] 
+                    : AppColors.textHint.withOpacity(0.3),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                achievement['icon'],
+                size: 24,
+                color: isEarned ? Colors.white : AppColors.textHint,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              achievement['title'],
+              style: TextStyle(
                 fontSize: 14,
-                color: AppConstants.subtitleColor,
+                fontWeight: FontWeight.bold,
+                color: isEarned ? AppColors.textDark : AppColors.textLight,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              achievement['description'],
+              style: TextStyle(
+                fontSize: 12,
+                color: isEarned ? AppColors.textLight : AppColors.textHint,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const Spacer(),
+            Text(
+              achievement['date'],
+              style: TextStyle(
+                fontSize: 10,
+                color: isEarned ? AppColors.textLight : AppColors.textHint,
               ),
             ),
           ],
@@ -165,223 +304,133 @@ class _ProgressScreenState extends State<ProgressScreen> {
       ),
     );
   }
-  
-  Widget _buildScoreChart(ProgressProvider progressProvider) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Pronunciation Scores',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppConstants.textColor,
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing),
-        ProgressChart(
-          weeklyProgress: progressProvider.weeklyProgress,
-          chartType: 'line',
-        ),
-      ],
-    );
-  }
-  
-  Widget _buildLessonsChart(ProgressProvider progressProvider) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Lessons Completed per Week',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppConstants.textColor,
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing),
-        ProgressChart(
-          weeklyProgress: progressProvider.weeklyProgress,
-          chartType: 'bar',
-        ),
-      ],
-    );
-  }
-  
-  Widget _buildMilestones(ProgressProvider progressProvider) {
-    final milestones = [
-      {'title': 'First Lesson', 'description': 'Complete your first lesson', 'completed': true},
-      {'title': 'Week Warrior', 'description': 'Complete 5 lessons in a week', 'completed': true},
-      {'title': 'Pronunciation Pro', 'description': 'Achieve 90% accuracy', 'completed': false},
-      {'title': 'Consistency King', 'description': 'Practice for 30 days straight', 'completed': false},
+
+  Widget _buildLessonProgress() {
+    final lessons = [
+      {'name': 'Basic Greetings', 'progress': 1.0, 'score': 92},
+      {'name': 'Numbers 1-20', 'progress': 1.0, 'score': 88},
+      {'name': 'Present Tense', 'progress': 0.7, 'score': 75},
+      {'name': 'Ordering Food', 'progress': 0.3, 'score': 0},
     ];
     
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Milestones & Achievements',
+          'Lesson Progress',
           style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppConstants.textColor,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textDark,
           ),
         ),
-        const SizedBox(height: AppConstants.spacing),
+        const SizedBox(height: 16),
         Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppConstants.spacing),
-            child: Column(
-              children: milestones.map((milestone) {
-                final isCompleted = milestone['completed'] as bool;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: [
+          elevation: AppConstants.cardElevation,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+          ),
+          child: Column(
+            children: lessons.asMap().entries.map((entry) {
+              final index = entry.key;
+              final lesson = entry.value;
+              final isLast = index == lessons.length - 1;
+              
+              return Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  border: isLast ? null : const Border(
+                    bottom: BorderSide(color: AppColors.border),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            lesson['name'] as String,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textDark,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(
+                            value: lesson['progress'] as double,
+                            backgroundColor: AppColors.border,
+                            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${((lesson['progress'] as double) * 100).toInt()}% completed',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textLight,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    if ((lesson['progress'] as double) == 1.0)
                       Container(
-                        width: 40,
-                        height: 40,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
-                          color: isCompleted 
-                              ? AppConstants.successColor 
-                              : Colors.grey.shade300,
-                          shape: BoxShape.circle,
+                          color: AppColors.success,
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        child: Icon(
-                          isCompleted ? Icons.check : Icons.lock_outline,
-                          color: Colors.white,
-                          size: 20,
+                        child: Text(
+                          '${lesson['score']}%',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: AppConstants.spacing),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              milestone['title'] as String,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: isCompleted 
-                                    ? AppConstants.textColor 
-                                    : AppConstants.subtitleColor,
-                              ),
-                            ),
-                            Text(
-                              milestone['description'] as String,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: isCompleted 
-                                    ? AppConstants.subtitleColor 
-                                    : Colors.grey.shade500,
-                              ),
-                            ),
-                          ],
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.textHint,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Text(
+                          'In Progress',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-  
-  Widget _buildRecentActivity(ProgressProvider progressProvider) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Recent Activity',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppConstants.textColor,
-          ),
-        ),
-        const SizedBox(height: AppConstants.spacing),
-        Card(
-          child: ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppConstants.spacing),
-            itemCount: progressProvider.progressList.length.clamp(0, 5),
-            separatorBuilder: (context, index) => const Divider(),
-            itemBuilder: (context, index) {
-              final progress = progressProvider.progressList[index];
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  backgroundColor: _getScoreColor(progress.pronunciationScore),
-                  child: Text(
-                    '${progress.pronunciationScore.toInt()}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                title: Text(
-                  'Lesson ${progress.lessonId}',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                subtitle: Text(
-                  'Completed ${_formatTimeAgo(progress.lastAccessed)}',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AppConstants.subtitleColor,
-                  ),
-                ),
-                trailing: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppConstants.primaryColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '${progress.timeSpent}min',
-                    style: const TextStyle(
-                      color: AppConstants.primaryColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+                  ],
                 ),
               );
-            },
+            }).toList(),
           ),
         ),
       ],
     );
   }
-  
-  Color _getScoreColor(double score) {
-    if (score >= 80) return AppConstants.successColor;
-    if (score >= 60) return AppConstants.warningColor;
-    return AppConstants.errorColor;
-  }
-  
-  String _formatTimeAgo(DateTime dateTime) {
-    final now = DateTime.now();
-    final difference = now.difference(dateTime);
-    
-    if (difference.inDays > 0) {
-      return '${difference.inDays}d ago';
-    } else if (difference.inHours > 0) {
-      return '${difference.inHours}h ago';
-    } else {
-      return '${difference.inMinutes}m ago';
+
+  List<double> _getScoresForTimeRange() {
+    switch (_selectedTimeRange) {
+      case 'Month':
+        return _monthlyScores;
+      case 'Year':
+        return _yearlyScores;
+      default:
+        return _weeklyScores;
     }
   }
 }

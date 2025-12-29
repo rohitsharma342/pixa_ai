@@ -6,7 +6,7 @@ class User {
   final DateTime createdAt;
   final int totalLessonsCompleted;
   final double overallProgress;
-  
+
   User({
     required this.id,
     required this.name,
@@ -16,7 +16,7 @@ class User {
     this.totalLessonsCompleted = 0,
     this.overallProgress = 0.0,
   });
-  
+
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
       id: json['id'],
@@ -25,10 +25,10 @@ class User {
       profileImage: json['profileImage'],
       createdAt: DateTime.parse(json['createdAt']),
       totalLessonsCompleted: json['totalLessonsCompleted'] ?? 0,
-      overallProgress: json['overallProgress']?.toDouble() ?? 0.0,
+      overallProgress: (json['overallProgress'] ?? 0.0).toDouble(),
     );
   }
-  
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,

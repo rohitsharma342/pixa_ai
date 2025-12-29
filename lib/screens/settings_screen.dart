@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
+import 'package:get/get.dart';
+import '../utils/colors.dart';
 import '../utils/constants.dart';
-import '../utils/app_routes.dart';
+import '../services/auth_service.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
-  
+  const SettingsScreen({Key? key}) : super(key: key);
+
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
@@ -17,526 +17,504 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _parentalControlsEnabled = false;
   String _selectedLanguage = 'English';
   
-  final List<String> _languages = [
-    'English',
-    'Spanish',
-    'French',
-    'German',
-    'Italian',
-  ];
-  
+  final List<String> _languages = ['English', 'Spanish', 'French', 'German'];
+
   @override
   Widget build(BuildContext context) {
-    final user = Provider.of<AuthProvider>(context).currentUser;
+    final user = AuthService.instance.currentUser;
     
     return Scaffold(
-      backgroundColor: AppConstants.backgroundColor,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
-          'Settings',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
+        title: const Text('Settings'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Get.back(),
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppConstants.spacing),
+        padding: const EdgeInsets.all(AppConstants.defaultPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildProfileSection(user),
-            const SizedBox(height: AppConstants.largeSpacing),
+            _buildProfileSection(),
+            const SizedBox(height: 24),
             _buildNotificationSettings(),
-            const SizedBox(height: AppConstants.largeSpacing),
-            _buildAppSettings(),
-            const SizedBox(height: AppConstants.largeSpacing),
+            const SizedBox(height: 24),
+            _buildLanguageSettings(),
+            const SizedBox(height: 24),
             _buildParentalControls(),
-            const SizedBox(height: AppConstants.largeSpacing),
+            const SizedBox(height: 24),
             _buildSupportSection(),
-            const SizedBox(height: AppConstants.largeSpacing),
+            const SizedBox(height: 24),
             _buildAccountSection(),
           ],
         ),
       ),
     );
   }
-  
-  Widget _buildProfileSection(user) {
+
+  Widget _buildProfileSection() {
+    final user = AuthService.instance.currentUser;
+    
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Profile',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppConstants.textColor,
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing),
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 30,
-                  backgroundColor: AppConstants.primaryColor,
-                  backgroundImage: user?.profileImage != null
-                      ? NetworkImage(user!.profileImage!)
-                      : null,
-                  child: user?.profileImage == null
-                      ? Text(
-                          user?.name?.substring(0, 1).toUpperCase() ?? 'U',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        )
-                      : null,
-                ),
-                const SizedBox(width: AppConstants.spacing),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        user?.name ?? 'User',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: AppConstants.textColor,
-                        ),
-                      ),
-                      Text(
-                        user?.email ?? '',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppConstants.subtitleColor,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppConstants.primaryColor.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Text(
-                          'Premium Member',
-                          style: TextStyle(
-                            color: AppConstants.primaryColor,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.edit,
-                    color: AppConstants.subtitleColor,
-                  ),
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Edit profile feature coming soon!'),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
+      elevation: AppConstants.cardElevation,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
       ),
-    );
-  }
-  
-  Widget _buildNotificationSettings() {
-    return Card(
       child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.all(AppConstants.defaultPadding),
+        child: Row(
           children: [
-            const Text(
-              'Notifications',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppConstants.textColor,
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing),
-            _buildSwitchTile(
-              'Push Notifications',
-              'Receive learning reminders and updates',
-              _notificationsEnabled,
-              (value) {
-                setState(() {
-                  _notificationsEnabled = value;
-                });
-              },
-            ),
-            _buildSwitchTile(
-              'Sound Effects',
-              'Play sounds for interactions and feedback',
-              _soundEnabled,
-              (value) {
-                setState(() {
-                  _soundEnabled = value;
-                });
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-  
-  Widget _buildAppSettings() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'App Settings',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppConstants.textColor,
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(
-                Icons.language,
-                color: AppConstants.primaryColor,
-              ),
-              title: const Text(
-                'App Language',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              subtitle: Text(
-                _selectedLanguage,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: AppConstants.subtitleColor,
-                ),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                _showLanguageDialog();
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-  
-  Widget _buildParentalControls() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Parental Controls',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppConstants.textColor,
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing),
-            _buildSwitchTile(
-              'Enable Parental Controls',
-              'Restrict access to certain features',
-              _parentalControlsEnabled,
-              (value) {
-                setState(() {
-                  _parentalControlsEnabled = value;
-                });
-              },
-            ),
-            if (_parentalControlsEnabled) ...[
-              const Divider(),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(
-                  Icons.schedule,
-                  color: AppConstants.primaryColor,
-                ),
-                title: const Text(
-                  'Daily Time Limit',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                subtitle: const Text(
-                  '30 minutes per day',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppConstants.subtitleColor,
-                  ),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Time limit settings coming soon!'),
+            CircleAvatar(
+              radius: 30,
+              backgroundColor: AppColors.primary,
+              child: user?.profileImage != null
+                  ? ClipOval(
+                      child: Image.network(
+                        user!.profileImage!,
+                        width: 60,
+                        height: 60,
+                        fit: BoxFit.cover,
+                      ),
+                    )
+                  : Text(
+                      user?.name.substring(0, 1).toUpperCase() ?? 'U',
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
-                  );
-                },
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    user?.name ?? 'User',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    user?.email ?? 'user@example.com',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppColors.textLight,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.success.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Text(
+                      'Premium Member',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.success,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
+            IconButton(
+              icon: const Icon(Icons.edit, color: AppColors.textLight),
+              onPressed: () {
+                Get.snackbar(
+                  'Coming Soon',
+                  'Profile editing will be available soon',
+                  backgroundColor: AppColors.primary,
+                  colorText: Colors.white,
+                );
+              },
+            ),
           ],
         ),
       ),
     );
   }
-  
+
+  Widget _buildNotificationSettings() {
+    return _buildSettingsSection(
+      title: 'Notifications',
+      children: [
+        _buildSwitchTile(
+          title: 'Push Notifications',
+          subtitle: 'Receive lesson reminders and updates',
+          value: _notificationsEnabled,
+          onChanged: (value) {
+            setState(() {
+              _notificationsEnabled = value;
+            });
+          },
+        ),
+        _buildSwitchTile(
+          title: 'Sound Effects',
+          subtitle: 'Play sounds for interactions and feedback',
+          value: _soundEnabled,
+          onChanged: (value) {
+            setState(() {
+              _soundEnabled = value;
+            });
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLanguageSettings() {
+    return _buildSettingsSection(
+      title: 'Language & Region',
+      children: [
+        _buildDropdownTile(
+          title: 'App Language',
+          subtitle: 'Choose your preferred language',
+          value: _selectedLanguage,
+          items: _languages,
+          onChanged: (value) {
+            setState(() {
+              _selectedLanguage = value!;
+            });
+            Get.snackbar(
+              'Language Changed',
+              'App language changed to $_selectedLanguage',
+              backgroundColor: AppColors.success,
+              colorText: Colors.white,
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildParentalControls() {
+    return _buildSettingsSection(
+      title: 'Parental Controls',
+      children: [
+        _buildSwitchTile(
+          title: 'Enable Parental Controls',
+          subtitle: 'Restrict access to certain features',
+          value: _parentalControlsEnabled,
+          onChanged: (value) {
+            setState(() {
+              _parentalControlsEnabled = value;
+            });
+          },
+        ),
+        if (_parentalControlsEnabled)
+          _buildListTile(
+            title: 'Set Time Limits',
+            subtitle: 'Configure daily usage limits',
+            icon: Icons.timer,
+            onTap: () {
+              Get.snackbar(
+                'Coming Soon',
+                'Time limits feature will be available soon',
+                backgroundColor: AppColors.warning,
+                colorText: Colors.white,
+              );
+            },
+          ),
+      ],
+    );
+  }
+
   Widget _buildSupportSection() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Help & Support',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppConstants.textColor,
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing),
-            _buildMenuTile(
-              Icons.help_outline,
+    return _buildSettingsSection(
+      title: 'Help & Support',
+      children: [
+        _buildListTile(
+          title: 'Help Center',
+          subtitle: 'Get answers to common questions',
+          icon: Icons.help_outline,
+          onTap: () {
+            Get.snackbar(
               'Help Center',
-              'Find answers to common questions',
-              () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Help center feature coming soon!'),
-                  ),
-                );
-              },
-            ),
-            _buildMenuTile(
-              Icons.feedback_outlined,
-              'Send Feedback',
-              'Help us improve the app',
-              () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Feedback feature coming soon!'),
-                  ),
-                );
-              },
-            ),
-            _buildMenuTile(
-              Icons.info_outline,
-              'About',
-              'App version and information',
-              () {
-                _showAboutDialog();
-              },
-            ),
-          ],
+              'Opening help center...',
+              backgroundColor: AppColors.primary,
+              colorText: Colors.white,
+            );
+          },
         ),
-      ),
+        _buildListTile(
+          title: 'Contact Support',
+          subtitle: 'Send us a message',
+          icon: Icons.support_agent,
+          onTap: () {
+            Get.snackbar(
+              'Contact Support',
+              'Opening contact form...',
+              backgroundColor: AppColors.primary,
+              colorText: Colors.white,
+            );
+          },
+        ),
+        _buildListTile(
+          title: 'Privacy Policy',
+          subtitle: 'Read our privacy policy',
+          icon: Icons.privacy_tip,
+          onTap: () {
+            Get.snackbar(
+              'Privacy Policy',
+              'Opening privacy policy...',
+              backgroundColor: AppColors.primary,
+              colorText: Colors.white,
+            );
+          },
+        ),
+        _buildListTile(
+          title: 'Terms of Service',
+          subtitle: 'Read our terms of service',
+          icon: Icons.description,
+          onTap: () {
+            Get.snackbar(
+              'Terms of Service',
+              'Opening terms of service...',
+              backgroundColor: AppColors.primary,
+              colorText: Colors.white,
+            );
+          },
+        ),
+      ],
     );
   }
-  
+
   Widget _buildAccountSection() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Account',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppConstants.textColor,
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacing),
-            _buildMenuTile(
-              Icons.logout,
-              'Sign Out',
-              'Sign out of your account',
-              () {
-                _showLogoutDialog();
-              },
-              textColor: AppConstants.errorColor,
-              iconColor: AppConstants.errorColor,
-            ),
-          ],
+    return _buildSettingsSection(
+      title: 'Account',
+      children: [
+        _buildListTile(
+          title: 'Change Password',
+          subtitle: 'Update your account password',
+          icon: Icons.lock,
+          onTap: () {
+            Get.snackbar(
+              'Coming Soon',
+              'Password change feature will be available soon',
+              backgroundColor: AppColors.warning,
+              colorText: Colors.white,
+            );
+          },
         ),
-      ),
+        _buildListTile(
+          title: 'Delete Account',
+          subtitle: 'Permanently delete your account',
+          icon: Icons.delete_forever,
+          textColor: AppColors.error,
+          onTap: () {
+            _showDeleteAccountDialog();
+          },
+        ),
+        _buildListTile(
+          title: 'Sign Out',
+          subtitle: 'Sign out of your account',
+          icon: Icons.logout,
+          textColor: AppColors.error,
+          onTap: () {
+            _showSignOutDialog();
+          },
+        ),
+      ],
     );
   }
-  
-  Widget _buildSwitchTile(
-    String title,
-    String subtitle,
-    bool value,
-    ValueChanged<bool> onChanged,
-  ) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w500,
+
+  Widget _buildSettingsSection({
+    required String title,
+    required List<Widget> children,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textDark,
+          ),
         ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(
-          fontSize: 14,
-          color: AppConstants.subtitleColor,
+        const SizedBox(height: 12),
+        Card(
+          elevation: AppConstants.cardElevation,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppConstants.defaultRadius),
+          ),
+          child: Column(children: children),
         ),
-      ),
-      trailing: Switch(
-        value: value,
-        onChanged: onChanged,
-        activeColor: AppConstants.primaryColor,
-      ),
+      ],
     );
   }
-  
-  Widget _buildMenuTile(
-    IconData icon,
-    String title,
-    String subtitle,
-    VoidCallback onTap, {
+
+  Widget _buildListTile({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required VoidCallback onTap,
     Color? textColor,
-    Color? iconColor,
   }) {
     return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(
-        icon,
-        color: iconColor ?? AppConstants.primaryColor,
-      ),
+      leading: Icon(icon, color: textColor ?? AppColors.textLight),
       title: Text(
         title,
         style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w500,
-          color: textColor ?? AppConstants.textColor,
+          color: textColor ?? AppColors.textDark,
         ),
       ),
       subtitle: Text(
         subtitle,
         style: const TextStyle(
           fontSize: 14,
-          color: AppConstants.subtitleColor,
+          color: AppColors.textLight,
         ),
       ),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textLight),
       onTap: onTap,
     );
   }
-  
-  void _showLanguageDialog() {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Select Language'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: _languages.map((language) {
-              return RadioListTile<String>(
-                title: Text(language),
-                value: language,
-                groupValue: _selectedLanguage,
-                onChanged: (String? value) {
-                  setState(() {
-                    _selectedLanguage = value!;
-                  });
-                  Navigator.pop(context);
-                },
-              );
-            }).toList(),
-          ),
-        );
-      },
-    );
-  }
-  
-  void _showAboutDialog() {
-    showAboutDialog(
-      context: context,
-      applicationName: AppConstants.appName,
-      applicationVersion: '1.0.0',
-      applicationLegalese: '© 2024 BrainBox. All rights reserved.',
-      children: [
-        const SizedBox(height: 16),
-        const Text(
-          'Pixa AI is an engaging mobile app designed to help children learn English through AI-powered speech recognition and interactive lessons.',
+
+  Widget _buildSwitchTile({
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return ListTile(
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w500,
+          color: AppColors.textDark,
         ),
-      ],
+      ),
+      subtitle: Text(
+        subtitle,
+        style: const TextStyle(
+          fontSize: 14,
+          color: AppColors.textLight,
+        ),
+      ),
+      trailing: Switch(
+        value: value,
+        onChanged: onChanged,
+        activeColor: AppColors.primary,
+      ),
     );
   }
-  
-  void _showLogoutDialog() {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Sign Out'),
-          content: const Text(
-            'Are you sure you want to sign out of your account?',
+
+  Widget _buildDropdownTile({
+    required String title,
+    required String subtitle,
+    required String value,
+    required List<String> items,
+    required ValueChanged<String?> onChanged,
+  }) {
+    return ListTile(
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w500,
+          color: AppColors.textDark,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: const TextStyle(
+          fontSize: 14,
+          color: AppColors.textLight,
+        ),
+      ),
+      trailing: DropdownButton<String>(
+        value: value,
+        underline: const SizedBox.shrink(),
+        items: items.map((item) {
+          return DropdownMenuItem(
+            value: item,
+            child: Text(item),
+          );
+        }).toList(),
+        onChanged: onChanged,
+      ),
+    );
+  }
+
+  void _showSignOutDialog() {
+    Get.dialog(
+      AlertDialog(
+        title: const Text('Sign Out'),
+        content: const Text('Are you sure you want to sign out?'),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text('Cancel'),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+          TextButton(
+            onPressed: () async {
+              Get.back();
+              await AuthService.instance.logout();
+              Get.offAllNamed('/login');
+              Get.snackbar(
+                'Signed Out',
+                'You have been signed out successfully',
+                backgroundColor: AppColors.success,
+                colorText: Colors.white,
+              );
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.error,
             ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                Provider.of<AuthProvider>(context, listen: false).logout();
-                Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  AppRoutes.login,
-                  (route) => false,
-                );
-              },
-              child: const Text(
-                'Sign Out',
-                style: TextStyle(color: AppConstants.errorColor),
-              ),
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDeleteAccountDialog() {
+    Get.dialog(
+      AlertDialog(
+        title: const Text('Delete Account'),
+        content: const Text(
+          'Are you sure you want to delete your account? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Get.back();
+              Get.snackbar(
+                'Feature Coming Soon',
+                'Account deletion will be available soon',
+                backgroundColor: AppColors.warning,
+                colorText: Colors.white,
+              );
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.error,
             ),
-          ],
-        );
-      },
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
     );
   }
 }

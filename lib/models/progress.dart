@@ -1,57 +1,51 @@
 class Progress {
+  final String id;
   final String userId;
   final String lessonId;
   final double completionPercentage;
-  final double pronunciationScore;
-  final DateTime lastAccessed;
-  final int timeSpent;
-  final Map<String, dynamic> feedback;
-  
+  final int attempts;
+  final double accuracyScore;
+  final DateTime lastAttempt;
+  final List<String> weakAreas;
+  final List<String> strengths;
+
   Progress({
+    required this.id,
     required this.userId,
     required this.lessonId,
     required this.completionPercentage,
-    required this.pronunciationScore,
-    required this.lastAccessed,
-    required this.timeSpent,
-    this.feedback = const {},
+    this.attempts = 0,
+    this.accuracyScore = 0.0,
+    required this.lastAttempt,
+    this.weakAreas = const [],
+    this.strengths = const [],
   });
-  
+
   factory Progress.fromJson(Map<String, dynamic> json) {
     return Progress(
+      id: json['id'],
       userId: json['userId'],
       lessonId: json['lessonId'],
-      completionPercentage: json['completionPercentage']?.toDouble() ?? 0.0,
-      pronunciationScore: json['pronunciationScore']?.toDouble() ?? 0.0,
-      lastAccessed: DateTime.parse(json['lastAccessed']),
-      timeSpent: json['timeSpent'] ?? 0,
-      feedback: json['feedback'] ?? {},
+      completionPercentage: (json['completionPercentage'] ?? 0.0).toDouble(),
+      attempts: json['attempts'] ?? 0,
+      accuracyScore: (json['accuracyScore'] ?? 0.0).toDouble(),
+      lastAttempt: DateTime.parse(json['lastAttempt']),
+      weakAreas: List<String>.from(json['weakAreas'] ?? []),
+      strengths: List<String>.from(json['strengths'] ?? []),
     );
   }
-  
+
   Map<String, dynamic> toJson() {
     return {
+      'id': id,
       'userId': userId,
       'lessonId': lessonId,
       'completionPercentage': completionPercentage,
-      'pronunciationScore': pronunciationScore,
-      'lastAccessed': lastAccessed.toIso8601String(),
-      'timeSpent': timeSpent,
-      'feedback': feedback,
+      'attempts': attempts,
+      'accuracyScore': accuracyScore,
+      'lastAttempt': lastAttempt.toIso8601String(),
+      'weakAreas': weakAreas,
+      'strengths': strengths,
     };
   }
-}
-
-class WeeklyProgress {
-  final String weekStartDate;
-  final int lessonsCompleted;
-  final double averageScore;
-  final int totalTimeSpent;
-  
-  WeeklyProgress({
-    required this.weekStartDate,
-    required this.lessonsCompleted,
-    required this.averageScore,
-    required this.totalTimeSpent,
-  });
 }

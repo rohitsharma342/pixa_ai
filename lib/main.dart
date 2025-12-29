@@ -1,58 +1,51 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'providers/auth_provider.dart';
-import 'providers/lesson_provider.dart';
-import 'providers/progress_provider.dart';
+import 'package:get/get.dart';
 import 'screens/splash_screen.dart';
-import 'utils/constants.dart';
-import 'utils/app_routes.dart';
+import 'screens/login_screen.dart';
+import 'screens/registration_screen.dart';
+import 'screens/dashboard_screen.dart';
+import 'screens/lesson_detail_screen.dart';
+import 'screens/progress_screen.dart';
+import 'screens/settings_screen.dart';
+import 'utils/colors.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const PixaAIApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class PixaAIApp extends StatelessWidget {
+  const PixaAIApp({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => LessonProvider()),
-        ChangeNotifierProvider(create: (_) => ProgressProvider()),
-      ],
-      child: MaterialApp(
-        title: 'Pixa AI',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          primaryColor: AppConstants.primaryColor,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: AppConstants.primaryColor,
-            brightness: Brightness.light,
-          ),
-          useMaterial3: true,
-          fontFamily: 'Inter',
-          appBarTheme: AppBarTheme(
-            backgroundColor: Colors.white,
-            foregroundColor: AppConstants.textColor,
-            elevation: 0,
-            centerTitle: true,
-          ),
-          elevatedButtonTheme: ElevatedButtonThemeData(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppConstants.primaryColor,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 16),
-            ),
-          ),
+    return GetMaterialApp(
+      title: 'Pixa AI',
+      theme: ThemeData(
+        primaryColor: AppColors.primary,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: AppColors.primary,
+          brightness: Brightness.light,
         ),
-        home: const SplashScreen(),
-        routes: AppRoutes.routes,
+        useMaterial3: true,
+        fontFamily: 'Roboto',
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.textDark,
+          elevation: 0,
+          centerTitle: true,
+        ),
       ),
+      debugShowCheckedModeBanner: false,
+      initialRoute: '/splash',
+      getPages: [
+        GetPage(name: '/splash', page: () => const SplashScreen()),
+        GetPage(name: '/login', page: () => const LoginScreen()),
+        GetPage(name: '/register', page: () => const RegistrationScreen()),
+        GetPage(name: '/dashboard', page: () => const DashboardScreen()),
+        GetPage(name: '/lesson-detail', page: () => const LessonDetailScreen()),
+        GetPage(name: '/progress', page: () => const ProgressScreen()),
+        GetPage(name: '/settings', page: () => const SettingsScreen()),
+      ],
     );
   }
 }

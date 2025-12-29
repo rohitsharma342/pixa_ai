@@ -1,89 +1,106 @@
-import 'dart:convert';
+import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user.dart';
 
-class AuthService {
-  static const String _userKey = 'current_user';
+class AuthService extends GetxController {
+  static AuthService get instance => Get.find();
   
-  // Static data for demo purposes
-  final List<Map<String, dynamic>> _demoUsers = [
-    {
-      'id': '1',
-      'name': 'Demo User',
-      'email': 'demo@pixaai.com',
-      'password': 'password123',
-      'profileImage': 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=face',
-      'createdAt': DateTime.now().subtract(const Duration(days: 30)).toIso8601String(),
-      'totalLessonsCompleted': 15,
-      'overallProgress': 68.5,
-    },
-  ];
-  
-  Future<User?> login(String email, String password) async {
-    // Simulate network delay
-    await Future.delayed(const Duration(seconds: 2));
-    
-    final userData = _demoUsers.firstWhere(
-      (user) => user['email'] == email && user['password'] == password,
-      orElse: () => {},
-    );
-    
-    if (userData.isNotEmpty) {
-      final user = User.fromJson(userData);
-      await _saveUser(user);
-      return user;
-    }
-    
-    return null;
+  final Rx<User?> _currentUser = Rx<User?>(null);
+  User? get currentUser => _currentUser.value;
+  bool get isLoggedIn => _currentUser.value != null;
+
+  @override
+  void onInit() {
+    super.onInit();
+    _loadUserFromStorage();
   }
-  
-  Future<User?> register(String name, String email, String password) async {
-    // Simulate network delay
-    await Future.delayed(const Duration(seconds: 2));
-    
-    // Check if email already exists
-    final existingUser = _demoUsers.any((user) => user['email'] == email);
-    if (existingUser) {
-      return null;
+
+  Future<void> _loadUserFromStorage() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userEmail = prefs.getString('user_email');
+      final userName = prefs.getString('user_name');
+      
+      if (userEmail != null && userName != null) {
+        _currentUser.value = User(
+          id: '1',
+          name: userName,
+          email: userEmail,
+          createdAt: DateTime.now(),
+          totalLessonsCompleted: 5,
+          overallProgress: 0.35,
+        );
+      }
+    } catch (e) {
+      print('Error loading user from storage: $e');
     }
-    
-    // Create new user
-    final newUserData = {
-      'id': DateTime.now().millisecondsSinceEpoch.toString(),
-      'name': name,
-      'email': email,
-      'password': password,
-      'profileImage': 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=face',
-      'createdAt': DateTime.now().toIso8601String(),
-      'totalLessonsCompleted': 0,
-      'overallProgress': 0.0,
-    };
-    
-    _demoUsers.add(newUserData);
-    final user = User.fromJson(newUserData);
-    await _saveUser(user);
-    return user;
   }
-  
+
+  Future<bool> login(String email, String password) async {
+    try {
+      // Simulate API call
+      await Future.delayed(const Duration(seconds: 1));
+      
+      // Simple validation for demo
+      if (email.isNotEmpty && password.length >= 6) {
+        final user = User(
+          id: '1',
+          name: 'John Doe',
+          email: email,
+          createdAt: DateTime.now(),
+          totalLessonsCompleted: 5,
+          overallProgress: 0.35,
+        );
+        
+        _currentUser.value = user;
+        await _saveUserToStorage(user);
+        return true;
+      }
+      return false;
+    } catch (e) {
+      print('Login error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> register(String name, String email, String password) async {
+    try {
+      // Simulate API call
+      await Future.delayed(const Duration(seconds: 1));
+      
+      final user = User(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        name: name,
+        email: email,
+        createdAt: DateTime.now(),
+      );
+      
+      _currentUser.value = user;
+      await _saveUserToStorage(user);
+      return true;
+    } catch (e) {
+      print('Registration error: $e');
+      return false;
+    }
+  }
+
   Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_userKey);
-  }
-  
-  Future<User?> getCurrentUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    final userJson = prefs.getString(_userKey);
-    
-    if (userJson != null) {
-      final userData = jsonDecode(userJson);
-      return User.fromJson(userData);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.clear();
+      _currentUser.value = null;
+    } catch (e) {
+      print('Logout error: $e');
     }
-    
-    return null;
   }
-  
-  Future<void> _saveUser(User user) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_userKey, jsonEncode(user.toJson()));
+
+  Future<void> _saveUserToStorage(User user) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('user_email', user.email);
+      await prefs.setString('user_name', user.name);
+    } catch (e) {
+      print('Error saving user to storage: $e');
+    }
   }
 }
